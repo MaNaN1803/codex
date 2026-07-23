@@ -503,6 +503,13 @@ impl AsyncManagedClient {
         self.client.clone().await
     }
 
+    pub(crate) async fn client_error(&self) -> Option<String> {
+        match self.client().await {
+            Ok(_) => None,
+            Err(err) => Some(err.to_string()),
+        }
+    }
+
     /// Captures the ready client revision that is current now.
     ///
     /// A recovered Codex Apps connection replaces the failed startup future for

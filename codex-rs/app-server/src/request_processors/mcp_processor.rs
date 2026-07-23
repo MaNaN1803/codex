@@ -330,6 +330,7 @@ impl McpRequestProcessor {
             resource_templates,
             auth_statuses,
             mut server_names,
+            connection_errors,
         } = snapshot;
         server_names.extend(
             auth_statuses
@@ -371,8 +372,9 @@ impl McpRequestProcessor {
                 auth_status: auth_statuses
                     .get(name)
                     .cloned()
-                    .unwrap_or(CoreMcpAuthStatus::Unsupported)
+                    .unwrap_or(codex_mcp::mcp::auth::McpAuthStatus::Unknown)
                     .into(),
+                error: connection_errors.get(name).cloned(),
             })
             .collect();
 

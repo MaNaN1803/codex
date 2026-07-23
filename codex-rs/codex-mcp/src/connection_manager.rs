@@ -590,6 +590,16 @@ impl McpConnectionSet {
         server_infos
     }
 
+    pub(crate) async fn list_connection_errors(&self) -> HashMap<String, String> {
+        let mut connection_errors = HashMap::new();
+        for (server_name, client) in &self.clients {
+            if let Some(err) = client.client_error().await {
+                connection_errors.insert(server_name.clone(), err);
+            }
+        }
+        connection_errors
+    }
+
     async fn client_by_name(&self, name: &str) -> Result<ManagedClient> {
         self.clients
             .get(name)

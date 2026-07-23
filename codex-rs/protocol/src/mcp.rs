@@ -62,6 +62,9 @@ pub struct Tool {
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub meta: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<String>,
 }
 
 /// A known resource that the server is capable of reading.
@@ -204,6 +207,8 @@ struct ToolSerde {
     icons: Option<Vec<serde_json::Value>>,
     #[serde(rename = "_meta", default)]
     meta: Option<serde_json::Value>,
+    #[serde(default)]
+    error: Option<String>,
 }
 
 impl From<ToolSerde> for Tool {
@@ -217,6 +222,7 @@ impl From<ToolSerde> for Tool {
             annotations,
             icons,
             meta,
+            error,
         } = value;
         Self {
             name,
@@ -227,6 +233,7 @@ impl From<ToolSerde> for Tool {
             annotations,
             icons,
             meta,
+            error,
         }
     }
 }

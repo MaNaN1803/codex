@@ -361,6 +361,7 @@ pub struct McpServerStatusSnapshot {
     pub resource_templates: HashMap<String, Vec<ResourceTemplate>>,
     pub auth_statuses: HashMap<String, McpAuthStatus>,
     pub server_names: Vec<String>,
+    pub connection_errors: HashMap<String, String>,
 }
 
 pub async fn collect_mcp_server_status_snapshot_with_detail(
@@ -382,6 +383,7 @@ pub async fn collect_mcp_server_status_snapshot_with_detail(
             resource_templates: HashMap::new(),
             auth_statuses: HashMap::new(),
             server_names: Vec::new(),
+            connection_errors: HashMap::new(),
         };
     }
 
@@ -547,10 +549,19 @@ fn mcp_server_config_for_url(
     }
 }
 
-fn protocol_tool_from_rmcp_tool(name: &str, tool: &rmcp::model::Tool) -> Option<Tool> {
+fn protocol_tool_from_rmcp_tool(
+    name: &str,
+    tool: &rmcp::model::Tool,
+    canonical_name: &codex_tools::ToolName,
+) -> Option<Tool> {
     match serde_json::to_value(tool) {
         Ok(value) => match Tool::from_mcp_value(value) {
-            Ok(tool) => Some(tool),
+            Ok(mut protocol_tool) => {
+                if let Err(err) = codex_tools::mcp_tool_to_responses_api_tool(canonical_name, tool) {
+                    protocol_tool.error = Some(format!("Failed to parse tool schema for injection: {}", err));
+                }
+                Some(protocol_tool)
+            }
             Err(err) => {
                 tracing::warn!("Failed to convert MCP tool '{name}': {err}");
                 None
@@ -657,11 +668,12 @@ async fn collect_mcp_server_status_snapshot_from_manager(
     server_names: Vec<String>,
     detail: McpSnapshotDetail,
 ) -> McpServerStatusSnapshot {
-    let ((server_infos, tools), resources, resource_templates) = tokio::join!(
+    let ((server_infos, connection_errors, tools), resources, resource_templates) = tokio::join!(
         async {
             let server_infos = mcp_connection_set.list_available_server_infos().await;
+            let connection_errors = mcp_connection_set.list_connection_errors().await;
             let tools = mcp_connection_set.list_all_tools().await;
-            (server_infos, tools)
+            (server_infos, connection_errors, tools)
         },
         async {
             if detail.include_resources() {
@@ -684,7 +696,7 @@ async fn collect_mcp_server_status_snapshot_from_manager(
     let mut tools_by_server = HashMap::<String, HashMap<String, Tool>>::new();
     for tool_info in tools {
         let raw_tool_name = tool_info.tool.name.to_string();
-        let Some(tool) = protocol_tool_from_rmcp_tool(&raw_tool_name, &tool_info.tool) else {
+        let Some(tool) = protocol_tool_from_rmcp_tool(&raw_tool_name, &tool_info.tool, &tool_info.canonical_tool_name()) else {
             continue;
         };
         let tool_name = tool.name.clone();
@@ -701,6 +713,7 @@ async fn collect_mcp_server_status_snapshot_from_manager(
         resource_templates: convert_mcp_resource_templates(resource_templates),
         auth_statuses: auth_statuses_from_entries(&auth_status_entries),
         server_names,
+        connection_errors,
     }
 }
 

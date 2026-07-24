@@ -669,11 +669,29 @@ pub(crate) async fn list_tools_for_client_uncached(
     server_instructions: Option<&str>,
 ) -> Result<Vec<ToolInfo>> {
     let fetch_start = Instant::now();
-    let resp = client
-        .list_tools_with_connector_ids(/*params*/ None, timeout)
-        .await?;
-    let tools = resp
-        .tools
+    let mut all_tools = Vec::new();
+    let mut cursor = None;
+
+    loop {
+        let params = cursor
+            .clone()
+            .map(|c| rmcp::model::PaginatedRequestParams::default().with_cursor(Some(c)));
+
+        let resp = client
+            .list_tools_with_connector_ids(params, timeout)
+            .await?;
+
+        all_tools.extend(resp.tools);
+
+        match resp.next_cursor {
+            Some(next) if !next.is_empty() => {
+                cursor = Some(next);
+            }
+            _ => break,
+        }
+    }
+
+    let tools = all_tools
         .into_iter()
         .map(|tool| {
             tool_info_from_listed_tool(

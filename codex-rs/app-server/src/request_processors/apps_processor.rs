@@ -394,12 +394,7 @@ impl AppsRequestProcessor {
                 merged.as_slice(),
                 accessible_loaded,
                 all_loaded,
-            ) && (last_notified_apps.as_ref() != Some(&merged)
-                || (!force_refetch
-                    && start == 0
-                    && accessible_loaded
-                    && all_loaded
-                    && !sent_app_list_update))
+            ) && last_notified_apps.as_ref() != Some(&merged)
             {
                 send_app_list_updated_notification(outgoing, merged.clone()).await;
                 last_notified_apps = Some(merged.clone());
